@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f8f9fa; padding: 16px; }
+  h2.sr-only { position:absolute; left:-9999px; }
+
+  .page-title { font-size: 18px; font-weight: 700; color: #00A698; margin-bottom: 4px; }
+  .page-sub { font-size: 12px; color: #666; margin-bottom: 16px; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tab { padding: 7px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; border: 2px solid #ddd; background: #fff; color: #666; transition: all .15s; }
+  .tab.active { background: #00A698; border-color: #00A698; color: #fff; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Flow containers */
+  .flow { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .row { display: flex; align-items: flex-start; justify-content: center; gap: 0; width: 100%; }
+
+  /* Node types */
+  .node {
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+    position: relative;
+    min-width: 140px;
+    max-width: 180px;
+  }
+  .node-start { background: #00A698; color: #fff; font-weight: 700; border-radius: 24px; }
+  .node-decision { background: #fff; border: 2px solid #00A698; color: #333; font-weight: 600; transform: rotate(0deg); border-radius: 4px; position: relative; }
+  .node-decision::before { content: ''; position: absolute; top: -1px; left: -1px; right: -1px; bottom: -1px; border: 2px solid #00A698; border-radius: 4px; transform: rotate(2deg); }
+  .node-action { background: #E6F5F4; border: 1.5px solid #00A698; color: #333; }
+  .node-hold { background: #FFF3CD; border: 1.5px solid #F0A500; color: #6d4c00; font-weight: 600; }
+  .node-reject { background: #FFE8E8; border: 1.5px solid #D94F4F; color: #8B0000; font-weight: 700; }
+  .node-approve { background: #E8F5E9; border: 1.5px solid #2E7D32; color: #1B5E20; font-weight: 700; }
+  .node-note { background: #f0f0f0; border: 1.5px dashed #aaa; color: #555; font-size: 11px; font-style: italic; max-width: 220px; }
+
+  .label { font-size: 11px; color: #888; font-weight: 600; margin: 0 6px; align-self: center; white-space: nowrap; }
+  .label-yes { color: #2E7D32; }
+  .label-no { color: #D94F4F; }
+
+  /* Arrows */
+  .arrow-down { width: 2px; height: 20px; background: #bbb; margin: 0 auto; position: relative; }
+  .arrow-down::after { content: ''; position: absolute; bottom: -6px; left: -5px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #bbb; }
+  .arrow-h { height: 2px; background: #bbb; flex: 1; margin-top: 22px; }
+  .arrow-right::after { content: ''; display: inline-block; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid #bbb; margin-left: -1px; }
+
+  .branch { display: flex; align-items: flex-start; justify-content: center; gap: 0; width: 100%; }
+  .branch-col { display: flex; flex-direction: column; align-items: center; }
+
+  /* Step table for in-programme */
+  .steps { width: 100%; max-width: 680px; margin: 0 auto; }
+  .step-row { display: flex; gap: 0; margin-bottom: 0; }
+  .step-num { width: 36px; min-width: 36px; height: 36px; background: #00A698; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; margin-top: 8px; }
+  .step-connector { width: 36px; min-width: 36px; display: flex; flex-direction: column; align-items: center; }
+  .step-line { width: 2px; flex: 1; background: #bbb; min-height: 16px; }
+  .step-body { flex: 1; padding: 8px 12px; }
+  .step-title { font-weight: 700; font-size: 12px; color: #333; }
+  .step-detail { font-size: 11px; color: #666; margin-top: 3px; line-height: 1.4; }
+  .step-outcome { display: flex; gap: 8px; margin-top: 8px; }
+  .outcome-chip { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .chip-green { background: #E8F5E9; color: #2E7D32; border: 1px solid #2E7D32; }
+  .chip-red { background: #FFE8E8; color: #D94F4F; border: 1px solid #D94F4F; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; font-size: 11px; }
+  .leg { display: flex; align-items: center; gap: 5px; }
+  .leg-box { width: 14px; height: 14px; border-radius: 3px; }
+
+  .caution { background: #FFF3CD; border: 1.5px solid #F0A500; border-radius: 6px; padding: 8px 12px; font-size: 11px; color: #6d4c00; margin-bottom: 12px; max-width: 680px; }
+  .caution strong { display: block; margin-bottom: 3px; }
+
+  .section-label { font-size: 11px; font-weight: 700; color: #00A698; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h2 class="sr-only">Eating Disorder Protocol flowchart for MSP and SWMS programmes at Second Nature</h2>
+
+<div class="page-title">Eating Disorder Protocol — Decision Flowchart</div>
+<div class="page-sub">MSP (Private) · SWMS (NHS) · In-Programme Management</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="show('msp',this)">MSP (Private)</div>
+  <div class="tab" onclick="show('swms',this)">SWMS (NHS)</div>
+  <div class="tab" onclick="show('inprog',this)">In-Programme</div>
+</div>
+
+<!-- MSP PANEL -->
+<div class="panel active" id="panel-msp">
+  <div class="caution">
+    <strong>⚠ Interim — until sign-up flow is updated</strong>
+    Any prospective MSP member who selects "eating disorder" in the sign-up quiz is automatically rejected by the system. The new pathway below applies once sign-up flow changes are live.
+  </div>
+  <div class="legend">
+    <div class="leg"><div class="leg-box" style="background:#FFE8E8;border:1.5px solid #D94F4F"></div> Reject</div>
+    <div class="leg"><div class="leg-box" style="background:#FFF3CD;border:1.5px solid #F0A500"></div> Hold + Risk Assessment</div>
+    <div class="leg"><div class="leg-box" style="background:#E8F5E9;border:1.5px solid #2E7D32"></div> Approve / Proceed</div>
+  </div>
+
+  <div style="max-width:680px;margin:0 auto;">
+
+    <!-- START -->
+    <div style="display:flex;flex-direction:column;align-items:center;">
+      <div class="node node-start">Patient discloses ED at sign-up</div>
+      <div class="arrow-down"></div>
+
+      <!-- Q1 -->
+      <div class="node node-decision" style="max-width:260px;">Is the ED currently active, or was it diagnosed / resolved <strong style="color:#D94F4F">&lt;5 years ago</strong>?</div>
+
+      <!-- Branch row -->
+      <div style="width:100%;display:flex;align-items:flex-start;justify-content:center;margin-top:0;">
+        <!-- YES branch -->
+        <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+          <div style="display:flex;align-items:center;height:20px;">
+            <div style="height:2px;width:60px;background:#bbb;"></div>
+            <div class="label label-yes">YES</div>
+          </div>
+          <div class="arrow-down" style="margin-bottom:4px;"></div>
+          <div class="node node-reject">REJECT<br><span style="font-weight:400;font-size:11px;">Automatic exclusion</span></div>
+        </div>
+
+        <!-- NO branch -->
+        <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+          <div style="display:flex;align-items:center;height:20px;">
+            <div class="label label-no">NO</div>
+            <div style="height:2px;width:60px;background:#bbb;"></div>
+          </div>
+          <div class="arrow-down" style="margin-bottom:4px;"></div>
+
+          <!-- Q2 -->
+          <div class="node node-decision" style="max-width:220px;">Is recovery clearly dated <strong style="color:#2E7D32">&gt;5 years ago</strong> on SCR?</div>
+          <div style="width:100%;display:flex;align-items:flex-start;justify-content:center;">
+            <!-- YES -->
+            <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+              <div style="display:flex;align-items:center;height:20px;">
+                <div style="height:2px;width:40px;background:#bbb;"></div>
+                <div class="label label-yes">YES</div>
+              </div>
+              <div class="arrow-down"></div>
+              <div class="node node-hold">HOLD order<br><span style="font-weight:400;font-size:11px;">Refer to Grace for RA</span></div>
+            </div>
+            <!-- NO / Unclear -->
+            <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+              <div style="display:flex;align-items:center;height:20px;">
+                <div class="label label-no">UNCLEAR</div>
+                <div style="height:2px;width:20px;background:#bbb;"></div>
+              </div>
+              <div class="arrow-down"></div>
+              <div class="node node-hold">HOLD order<br><span style="font-weight:400;font-size:11px;">Refer to Grace for RA</span></div>
+            </div>
+          </div>
+          <!-- Both converge to RA -->
+          <div class="arrow-down" style="margin-top:8px;"></div>
+          <div class="node node-action">Grace conducts<br>Risk Assessment</div>
+          <div class="arrow-down"></div>
+          <div class="node node-decision" style="max-width:200px;">RA outcome?</div>
+          <div style="width:100%;display:flex;align-items:flex-start;justify-content:center;">
+            <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+              <div style="display:flex;align-items:center;height:20px;">
+                <div style="height:2px;width:40px;background:#bbb;"></div>
+                <div class="label label-yes" style="color:#2E7D32;">CLEAR</div>
+              </div>
+              <div class="arrow-down"></div>
+              <div class="node node-approve">Release order<br><span style="font-weight:400;font-size:11px;">Document in SG notes</span></div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+              <div style="display:flex;align-items:center;height:20px;">
+                <div class="label label-no">CONCERN</div>
+                <div style="height:2px;width:20px;background:#bbb;"></div>
+              </div>
+              <div class="arrow-down"></div>
+              <div class="node node-reject">Reject / remove<br><span style="font-weight:400;font-size:11px;">Follow in-programme process</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SWMS PANEL -->
+<div class="panel" id="panel-swms">
+  <div class="legend">
+    <div class="leg"><div class="leg-box" style="background:#FFE8E8;border:1.5px solid #D94F4F"></div> Reject</div>
+    <div class="leg"><div class="leg-box" style="background:#E8F5E9;border:1.5px solid #2E7D32"></div> Approve + parallel RA</div>
+    <div class="leg"><div class="leg-box" style="background:#FFF3CD;border:1.5px solid #F0A500"></div> Hold — await RA</div>
+  </div>
+  <div style="max-width:680px;margin:0 auto;display:flex;flex-direction:column;align-items:center;">
+
+    <div class="node node-start" style="max-width:260px;">ED disclosed in Health Coach assessment call</div>
+    <div class="arrow-down"></div>
+
+    <div class="node node-decision" style="max-width:280px;">Is ED currently active, or was treatment / recovery <strong style="color:#D94F4F">&lt;12 months ago</strong>?</div>
+
+    <div style="width:100%;display:flex;align-items:flex-start;justify-content:center;">
+      <!-- YES -->
+      <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+        <div style="display:flex;align-items:center;height:20px;">
+          <div style="height:2px;width:60px;background:#bbb;"></div>
+          <div class="label label-yes">YES</div>
+        </div>
+        <div class="arrow-down"></div>
+        <div class="node node-reject">REJECT<br><span style="font-weight:400;font-size:11px;">Not eligible for programme</span></div>
+      </div>
+
+      <!-- NO -->
+      <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+        <div style="display:flex;align-items:center;height:20px;">
+          <div class="label label-no">NO</div>
+          <div style="height:2px;width:60px;background:#bbb;"></div>
+        </div>
+        <div class="arrow-down"></div>
+        <div class="node node-decision" style="max-width:220px;">Recovery / treatment completed <strong style="color:#2E7D32">&gt;12 months ago</strong>?</div>
+        <div style="width:100%;display:flex;align-items:flex-start;justify-content:center;">
+          <!-- YES > 12m -->
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+            <div style="display:flex;align-items:center;height:20px;">
+              <div style="height:2px;width:30px;background:#bbb;"></div>
+              <div class="label label-yes">YES</div>
+            </div>
+            <div class="arrow-down"></div>
+            <div class="node node-approve">APPROVE<br><span style="font-weight:400;font-size:11px;">Process order + parallel RA with Grace</span></div>
+          </div>
+          <!-- UNCLEAR -->
+          <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
+            <div style="display:flex;align-items:center;height:20px;">
+              <div class="label label-no">UNCLEAR</div>
+              <div style="height:2px;width:10px;background:#bbb;"></div>
+            </div>
+            <div class="arrow-down"></div>
+            <div class="node node-hold">HOLD — do not submit order<br><span style="font-weight:400;font-size:11px;">Raise with Grace for RA</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- IN-PROGRAMME PANEL -->
+<div class="panel" id="panel-inprog">
+  <div style="max-width:600px;margin:0 auto;">
+    <div class="section-label">When ED behaviours emerge in an active programme patient</div>
+
+    <div class="steps">
+
+      <div class="step-row">
+        <div class="step-connector">
+          <div class="step-num">1</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <div class="step-title">Health coach flags concern</div>
+          <div class="step-detail">HC identifies ED behaviours (purging, restriction, binge-eating) in notes or conversation. Flags to safeguarding team <strong>via Slack immediately</strong>.</div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-connector">
+          <div class="step-num">2</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <div class="step-title">Grace places next order on pause</div>
+          <div class="step-detail">Grace Wallace immediately voids the next order — prevents further medication dispatching while assessment is underway.</div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-connector">
+          <div class="step-num">3</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <div class="step-title">RA questionnaire sent to patient</div>
+          <div class="step-detail">Grace sends the standardised eating disorder risk assessment questionnaire to the patient.</div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-connector">
+          <div class="step-num">4</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <div class="step-title">Assessment documented</div>
+          <div class="step-detail">Completed RA documented in <strong>safeguarding notes</strong>. This is the formal clinical record.</div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-connector">
+          <div class="step-num">5</div>
+          <div class="step-line" style="visibility:hidden;"></div>
+        </div>
+        <div class="step-body">
+          <div class="step-title">Order released or patient removed</div>
+          <div class="step-detail">Order released only after Grace confirms clearance in safeguarding notes.</div>
+          <div class="step-outcome">
+            <span class="outcome-chip chip-green">✓ Clear → Release order</span>
+            <span class="outcome-chip chip-red">✗ Risk confirmed → Remove + refer</span>
+          </div>
+          <div class="step-detail" style="margin-top:8px;color:#888;">No separate BlueCo communication needed if safeguarding approves. If removed, standard removal process applies.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="caution" style="margin-top:16px;">
+      <strong>📋 Incident reporting</strong>
+      Any case where a patient with active ED behaviours receives medication before the issue is identified must be reported as a clinical incident via the standard SN incident reporting process.
+    </div>
+  </div>
+</div>
+
+<script>
+function show(id, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>
